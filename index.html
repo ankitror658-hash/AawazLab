@@ -55,13 +55,16 @@
         </div>
       </div>
 
-      <!-- Custom Character Picker -->
-      <div class="space-y-2">
+      <!-- Compact Voice Dropdown -->
+      <div class="space-y-1.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-zinc-300">Selected Character</span>
-          <span id="selectedVoiceBadge" class="text-[11px] text-violet-300 font-medium">Charon — Narrator</span>
+          <label for="voiceSelect" class="text-xs font-semibold text-zinc-300">Selected Voice</label>
+          <span id="voiceCountBadge" class="text-[11px] text-violet-300 font-medium">Loading voices...</span>
         </div>
-        <div id="voiceCards" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+        <select id="voiceSelect" style="color-scheme: dark;" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500">
+          <option value="Charon">Charon — Narrator (Male)</option>
+        </select>
+        <p id="selectedVoiceTone" class="text-[11px] text-zinc-400">Deep &amp; Informative</p>
       </div>
 
       <!-- Style & Model -->
@@ -74,7 +77,7 @@
           <label for="modelSelect" class="block text-xs text-zinc-400 mb-1">Model Quality</label>
           <select id="modelSelect" style="color-scheme: dark;" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-violet-500">
             <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS (Studio Quality)</option>
-            <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS (Fast & Cheaper)</option>
+            <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS (Fast &amp; Cheaper)</option>
           </select>
         </div>
       </div>
@@ -144,14 +147,25 @@
       en: 'Welcome to AawazLab! Every word you type here is synthesized dynamically into studio-quality speech.'
     };
 
+    let voicesList = [];
     let selectedVoice = 'Charon';
     let lastObjectUrl = null;
     const scriptEl = document.getElementById('scriptInput');
     const charEl = document.getElementById('charCount');
     const statusEl = document.getElementById('statusMsg');
+    const voiceSelectEl = document.getElementById('voiceSelect');
+    const voiceToneEl = document.getElementById('selectedVoiceTone');
+    const voiceCountEl = document.getElementById('voiceCountBadge');
 
     function updateCount() {
       charEl.textContent = `${scriptEl.value.length} / 2500 chars`;
+    }
+
+    function updateSelectedVoiceMeta() {
+      const found = voicesList.find(v => v.id === selectedVoice);
+      if (found) {
+        voiceToneEl.textContent = `${found.tone} • ${found.category} • ${found.gender}`;
+      }
     }
 
     async function checkHealth() {
@@ -170,29 +184,29 @@
     }
 
     async function loadVoices() {
-      const res = await fetch('/api/voices');
-      const data = await res.json();
-      const wrap = document.getElementById('voiceCards');
-      wrap.innerHTML = '';
-      data.voices.forEach(v => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const active = v.id === selectedVoice;
-        btn.className = `p-2.5 rounded-xl border text-left transition-colors ${
-          active ? 'bg-violet-600/20 border-violet-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-600'
-        }`;
-        btn.innerHTML = `
-          <p class="text-xs font-semibold truncate">${v.name}</p>
-          <p class="text-[10px] text-zinc-400 truncate">${v.category} • ${v.gender}</p>
-        `;
-        btn.addEventListener('click', () => {
-          selectedVoice = v.id;
-          document.getElementById('selectedVoiceBadge').textContent = `${v.name} — ${v.category}`;
-          loadVoices();
+      try {
+        const res = await fetch('/api/voices');
+        const data = await res.json();
+        voicesList = data.voices || [];
+        voiceSelectEl.innerHTML = '';
+        voicesList.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.id;
+          opt.textContent = `${v.name} — ${v.category} (${v.gender})`;
+          if (v.id === selectedVoice) opt.selected = true;
+          voiceSelectEl.appendChild(opt);
         });
-        wrap.appendChild(btn);
-      });
+        voiceCountEl.textContent = `${voicesList.length} voices`;
+        updateSelectedVoiceMeta();
+      } catch (e) {
+        voiceCountEl.textContent = 'Voice list error';
+      }
     }
+
+    voiceSelectEl.addEventListener('change', () => {
+      selectedVoice = voiceSelectEl.value;
+      updateSelectedVoiceMeta();
+    });
 
     document.querySelectorAll('.sample-btn').forEach(btn => {
       btn.addEventListener('click', () => {
