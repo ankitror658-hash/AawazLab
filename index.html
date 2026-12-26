@@ -95,12 +95,22 @@
         Generate Voice-Over
       </button>
 
-      <!-- Real Audio Player -->
+      <!-- Real Audio Player & Save Options -->
       <div id="playerWrap" class="hidden rounded-xl bg-zinc-950 border border-violet-500/30 p-4 space-y-3">
         <audio id="audioPlayer" controls class="w-full"></audio>
-        <a id="downloadLink" download="aawazlab_voiceover.wav" class="inline-flex items-center justify-center w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
-          Download WAV Audio
-        </a>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <a id="downloadLink" download="aawazlab_voiceover.wav" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
+            Save to Files (WAV)
+          </a>
+          <button id="shareBtn" type="button" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors">
+            Share / Save to App
+          </button>
+        </div>
+
+        <p id="saveHint" class="text-[11px] text-zinc-400 text-center">
+          Tip: Audio phone ke <strong>Files → Downloads</strong> folder mein save hoga.
+        </p>
       </div>
     </section>
 
@@ -150,12 +160,18 @@
     let voicesList = [];
     let selectedVoice = 'Charon';
     let lastObjectUrl = null;
+    let lastBlob = null;
+    let lastFilename = 'aawazlab_voiceover.wav';
+
     const scriptEl = document.getElementById('scriptInput');
     const charEl = document.getElementById('charCount');
     const statusEl = document.getElementById('statusMsg');
     const voiceSelectEl = document.getElementById('voiceSelect');
     const voiceToneEl = document.getElementById('selectedVoiceTone');
     const voiceCountEl = document.getElementById('voiceCountBadge');
+    const downloadLinkEl = document.getElementById('downloadLink');
+    const shareBtnEl = document.getElementById('shareBtn');
+    const saveHintEl = document.getElementById('saveHint');
 
     function updateCount() {
       charEl.textContent = `${scriptEl.value.length} / 2500 chars`;
@@ -217,6 +233,34 @@
 
     scriptEl.addEventListener('input', updateCount);
 
+    downloadLinkEl.addEventListener('click', () => {
+      saveHintEl.innerHTML = 'Saved! Phone ke <strong>Files → Downloads</strong> folder mein check karein.';
+    });
+
+    shareBtnEl.addEventListener('click', async () => {
+      if (!lastBlob) {
+        saveHintEl.textContent = 'Pehle audio generate karein!';
+        return;
+      }
+      const mimeType = lastBlob.type || 'audio/wav';
+      const audioFile = new File([lastBlob], lastFilename, { type: mimeType });
+
+      if (navigator.canShare && navigator.canShare({ files: [audioFile] })) {
+        try {
+          await navigator.share({
+            title: 'AawazLab Voice-Over',
+            text: 'Generated with AawazLab AI Voice-Over Studio',
+            files: [audioFile]
+          });
+          saveHintEl.textContent = 'Share menu open ho gaya!';
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      saveHintEl.innerHTML = 'Is browser mein direct Share supported nahi — <strong>Save to Files (WAV)</strong> button dabao!';
+    });
+
     document.getElementById('generateBtn').addEventListener('click', async () => {
       const text = scriptEl.value.trim();
       if (!text) {
@@ -243,15 +287,17 @@
           const err = await res.json().catch(() => ({ detail: 'Generation failed' }));
           throw new Error(err.detail || 'Generation failed');
         }
-        const blob = await res.blob();
+        lastBlob = await res.blob();
+        lastFilename = `aawazlab_${selectedVoice.toLowerCase()}.wav`;
         if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
-        lastObjectUrl = URL.createObjectURL(blob);
+        lastObjectUrl = URL.createObjectURL(lastBlob);
 
         const audio = document.getElementById('audioPlayer');
         audio.src = lastObjectUrl;
-        document.getElementById('downloadLink').href = lastObjectUrl;
-        document.getElementById('downloadLink').download = `aawazlab_${selectedVoice.toLowerCase()}.wav`;
+        downloadLinkEl.href = lastObjectUrl;
+        downloadLinkEl.download = lastFilename;
         document.getElementById('playerWrap').classList.remove('hidden');
+        saveHintEl.innerHTML = 'Tip: Audio phone ke <strong>Files → Downloads</strong> folder mein save hoga.';
         audio.play().catch(() => {});
         statusEl.textContent = `Done! Voice: ${selectedVoice}`;
       } catch (err) {
