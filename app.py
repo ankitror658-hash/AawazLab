@@ -11,7 +11,7 @@ BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
 INDEX_FILE = STATIC_DIR / "index.html" if (STATIC_DIR / "index.html").exists() else BASE_DIR / "index.html"
 
-app = FastAPI(title="AawazLab API", version="1.1.0")
+app = FastAPI(title="AawazLab API", version="1.2.0")
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -50,12 +50,30 @@ VOICES = [
 
 VALID_VOICE_IDS = {v["id"] for v in VOICES}
 
+VOICE_PRESETS = [
+    {"id": "bunny", "label": "Bunny", "badge": "Cute", "voice": "Leda", "style": "cute cheerful playful cartoon bunny character, youthful sweet voice, expressive Hindi Hinglish fun", "sample": "Hii dosto! Main hoon Bunny, aur aaj hum milkar ek zabardast aur funny kahani sunenge!"},
+    {"id": "bunty", "label": "Bunty", "badge": "Comedy", "voice": "Puck", "style": "cheeky funny energetic desi cartoon boy Bunty, lively comedy punchlines, animated Hindi Hinglish", "sample": "Oye suno yaar! Bunty ki entry ho gayi hai, ab dekho kaise poora game palatne wala hai!"},
+    {"id": "horror", "label": "Horror Story", "badge": "Dark", "voice": "Algenib", "style": "scary slow suspenseful midnight storyteller", "sample": "Raat ke 2 baje jab poori haveli shant thi, tab upar wali seedhiyon se kisi ke chalne ki aawaz aayi."},
+    {"id": "news", "label": "Hindi News", "badge": "Anchor", "voice": "Kore", "style": "crisp authoritative breaking news anchor", "sample": "Namaskar! Is waqt ki sabse badi khabar aa rahi hai jahan AI technology ne digital duniya badal di hai."},
+    {"id": "shayari", "label": "Shayari / Sad", "badge": "Emotion", "voice": "Achernar", "style": "soft emotional poetic slow shayari", "sample": "Waqt badal gaya, log badal gaye, bas kuch yaadein thi jo aaj bhi wahi ruk gayi."},
+    {"id": "motivation", "label": "Motivation", "badge": "Power", "voice": "Orus", "style": "deep powerful cinematic motivational coach", "sample": "Aaj ka dard kal ki taqat hai. Rukna mat, kyunki teri mehnat hi teri pehchan banegi."},
+    {"id": "cricket", "label": "Cricket Hype", "badge": "Live", "voice": "Fenrir", "style": "excited stadium cricket commentary fast energy", "sample": "Aur ye zabardast shot! Gend hawa mein aur seedha boundary ke paar - six runs!"},
+    {"id": "gaming", "label": "Gaming Intro", "badge": "Fun", "voice": "Sadachbia", "style": "hyper energetic gaming youtuber shoutcaster", "sample": "Yo guys! Aaj hum khelne wale hain sabse crazy survival challenge - video end tak zaroor dekhna!"},
+    {"id": "trailer", "label": "Movie Trailer", "badge": "Epic", "voice": "Charon", "style": "epic deep movie trailer dramatic pause", "sample": "Ek shahar. Ek raaz. Aur sirf ek aakhiri mauka. Is season aa raha hai sabse bada dhamaka."},
+    {"id": "tech", "label": "Tech Review", "badge": "Clear", "voice": "Umbriel", "style": "friendly modern tech reviewer clear pace", "sample": "Dosto, is naye phone ki battery aur camera testing humne ki - chaliye dekhte hain lena chahiye ya nahi."},
+    {"id": "podcast", "label": "Podcast Host", "badge": "Warm", "voice": "Aoede", "style": "warm conversational podcast host natural", "sample": "Welcome back! Aaj ke episode mein hum baat karenge creators apna pehla online income kaise shuru karein."},
+    {"id": "kids", "label": "Kids Story", "badge": "Cute", "voice": "Zephyr", "style": "bright cheerful playful children storyteller", "sample": "Ek tha chhota sa khargosh, jise chaand tak udne ka bahut bada sapna tha!"},
+    {"id": "asmr", "label": "Calm / ASMR", "badge": "Soft", "voice": "Enceladus", "style": "gentle whispered soothing calm voice", "sample": "Gehri saans lo, aankhein band karo, aur saari chinta iss pal chhod do."},
+    {"id": "ad", "label": "Radio / Promo", "badge": "Ads", "voice": "Algieba", "style": "smooth confident commercial promo announcer", "sample": "Ab apna professional voice-over banao sirf 10 second mein - try karo AawazLab bilkul free!"},
+]
+
+
 
 class TTSRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2500)
+    text: str = Field(..., min_length=1, max_length=5000)
     voice: str = Field(default="Charon")
     style: str = Field(default="")
-    model: str = Field(default="gemini-3.8-flash-tts")
+    model: str = Field(default="gemini-3.8-flash-lite-tts")
 
 
 @app.get("/")
@@ -68,12 +86,19 @@ def list_voices():
     return {"voices": VOICES}
 
 
+@app.get("/api/presets")
+def list_presets():
+    return {"presets": VOICE_PRESETS}
+
+
 @app.get("/api/health")
 def health():
     return {
         "status": "ok",
         "api_key_configured": bool(os.getenv("GEMINI_API_KEY")),
         "voice_count": len(VOICES),
+        "preset_count": len(VOICE_PRESETS),
+        "max_chars": 5000,
     }
 
 
@@ -90,7 +115,7 @@ def generate_tts(payload: TTSRequest):
     model_name = (
         payload.model
         if payload.model in {"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"}
-        else "gemini-3.8-flash-tts"
+        else "gemini-3.8-flash-lite-tts"
     )
 
     prompt_text = payload.text.strip()
