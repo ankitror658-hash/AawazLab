@@ -154,9 +154,20 @@
         </div>
       </div>
 
-      <button id="generateBtn" type="button" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 active:bg-violet-700 disabled:opacity-50 text-white font-semibold text-sm shadow-lg shadow-violet-900/30 transition-colors">
-        Generate Voice-Over
-      </button>
+      <div class="space-y-2">
+        <button id="generateBtn" type="button" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 active:bg-violet-700 disabled:opacity-50 text-white font-semibold text-sm shadow-lg shadow-violet-900/30 transition-colors">
+          Generate AI Voice-Over (WAV Download)
+        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="freeSpeakBtn" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-zinc-950 font-bold text-xs transition-colors">
+            Watch Ad &amp; Play Voice
+          </button>
+          <button id="freeStopBtn" type="button" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-xs transition-colors">
+            Stop Voice
+          </button>
+        </div>
+        <p class="text-[11px] text-zinc-400 text-center">Sponsor ad khulne par instant voice play hogi (no daily limit; WAV save ke liye upar AI button use karo).</p>
+      </div>
 
       <!-- Real Audio Player & Save Options -->
       <div id="playerWrap" class="hidden rounded-xl bg-zinc-950 border border-violet-500/30 p-4 space-y-3">
@@ -737,6 +748,77 @@
     document.getElementById('logoutBtn').addEventListener('click', () => {
       localStorage.removeItem(PROFILE_KEY);
       syncProfileUI();
+    });
+
+
+    // === FREE UNLIMITED BROWSER TTS (NO DAILY LIMIT) ===
+    const freeSpeakBtnEl = document.getElementById('freeSpeakBtn');
+    const freeStopBtnEl = document.getElementById('freeStopBtn');
+
+    function getFreeVoiceTuning() {
+      const val = voiceSelectEl.value || '';
+      if (val === 'preset:bunny') return { pitch: 1.45, rate: 1.12 };
+      if (val === 'preset:bunty') return { pitch: 1.12, rate: 1.18 };
+      if (val === 'preset:horror') return { pitch: 0.68, rate: 0.80 };
+      if (val === 'preset:cricket') return { pitch: 1.08, rate: 1.24 };
+      if (val === 'preset:gaming') return { pitch: 1.15, rate: 1.16 };
+      if (val === 'preset:shayari') return { pitch: 0.92, rate: 0.84 };
+      if (val === 'preset:kids') return { pitch: 1.32, rate: 1.02 };
+      if (val === 'preset:asmr') return { pitch: 0.85, rate: 0.78 };
+      if (val === 'preset:trailer') return { pitch: 0.72, rate: 0.88 };
+      if (val === 'preset:motivation') return { pitch: 0.85, rate: 0.94 };
+      return { pitch: 1.0, rate: 1.0 };
+    }
+
+    function pickBrowserVoice(text) {
+      const voices = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
+      const hasHindi = /[ऀ-ॿ]/.test(text);
+      if (hasHindi) {
+        return voices.find(v => /hi[-_]?IN/i.test(v.lang)) || voices.find(v => /hi/i.test(v.lang)) || null;
+      }
+      return voices.find(v => /en[-_]?IN/i.test(v.lang)) || voices.find(v => /en[-_]?US/i.test(v.lang)) || null;
+    }
+
+    freeSpeakBtnEl.addEventListener('click', () => {
+      const text = scriptEl.value.trim();
+      if (!text) {
+        statusEl.textContent = 'Pehle script likhein.';
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        statusEl.textContent = 'Is browser mein Free Voice supported nahi hai.';
+        return;
+      }
+      try { window.open('https://asiafilm.org/4/93af98cc65b60479aed48e960ce329f4', '_blank', 'noopener,noreferrer'); } catch (_) {}
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const hasHindi = /[ऀ-ॿ]/.test(text);
+      utter.lang = hasHindi ? 'hi-IN' : 'en-IN';
+      const chosen = pickBrowserVoice(text);
+      if (chosen) utter.voice = chosen;
+      const tune = getFreeVoiceTuning();
+      utter.pitch = tune.pitch;
+      utter.rate = tune.rate;
+
+      utter.onstart = () => {
+        statusEl.textContent = 'Playing Voice...';
+        freeSpeakBtnEl.textContent = 'Speaking...';
+      };
+      utter.onend = () => {
+        statusEl.textContent = 'Voice Complete!';
+        freeSpeakBtnEl.textContent = 'Watch Ad & Play Voice';
+      };
+      utter.onerror = () => {
+        statusEl.textContent = 'Voice error — dobara try karein.';
+        freeSpeakBtnEl.textContent = 'Watch Ad & Play Voice';
+      };
+      window.speechSynthesis.speak(utter);
+    });
+
+    freeStopBtnEl.addEventListener('click', () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      freeSpeakBtnEl.textContent = 'Watch Ad & Play Voice';
+      statusEl.textContent = 'Stopped';
     });
 
     syncProfileUI();
